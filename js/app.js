@@ -1469,34 +1469,35 @@ function loadDistrictMappingFallback() {
 }
 
 // ================= LOAD NOP DATABASE (DARI 3 SHEET TERPISAH) =================
+// ================= LOAD NOP DATABASE (DARI 3 LINK PUBLISH TERPISAH) =================
 async function loadNOPDatabase() {
-    const SHEET_ID = '1g9A_a0ysXmVOnm9aioI5zZcNLMmIB-jHD3Rvq8nBX3A';
+    // GANTI DENGAN URL PUBLISH TO WEB YANG BENAR DARI MASING-MASING SHEET
+    const URL_BALNUS = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSTBHJ-S5KYC1Z8zSbgbhIkoIefPRDv3aggjxHO09NyF4nrMmIR2MsTr7DZAYJ8-nf46VQCrKm2aIxg/pub?gid=0&single=true&output=csv';
+    const URL_JATIM  = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSTBHJ-S5KYC1Z8zSbgbhIkoIefPRDv3aggjxHO09NyF4nrMmIR2MsTr7DZAYJ8-nf46VQCrKm2aIxg/pub?gid=1187679298&single=true&output=csv';
+    const URL_REG4   = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSTBHJ-S5KYC1Z8zSbgbhIkoIefPRDv3aggjxHO09NyF4nrMmIR2MsTr7DZAYJ8-nf46VQCrKm2aIxg/pub?gid=406297488&single=true&output=csv';
     
     try {
         console.log('🔄 Loading NOP Database...');
         
-        // Load BALNUS dari Sheet 1 (gid=0)
-        const balnusUrl = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=0`;
-        const balnusResponse = await fetch(balnusUrl);
+        // Load BALNUS
+        const balnusResponse = await fetch(URL_BALNUS);
         const balnusCsv = await balnusResponse.text();
         NOP_DB_BALNUS = parseNOPCSVFromSheet(balnusCsv);
         console.log(`✅ NOP BALNUS loaded: ${Object.keys(NOP_DB_BALNUS).length} entries`);
         
-        // Load JATIM dari Sheet 2 (gid=1187679298)
-        const jatimUrl = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=1187679298`;
-        const jatimResponse = await fetch(jatimUrl);
+        // Load JATIM
+        const jatimResponse = await fetch(URL_JATIM);
         const jatimCsv = await jatimResponse.text();
         NOP_DB_JATIM = parseNOPCSVFromSheet(jatimCsv);
         console.log(`✅ NOP JATIM loaded: ${Object.keys(NOP_DB_JATIM).length} entries`);
         
-        // Load REG4 dari Sheet 3 (gid=406297488)
-        const reg4Url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=406297488`;
-        const reg4Response = await fetch(reg4Url);
+        // Load REG4
+        const reg4Response = await fetch(URL_REG4);
         const reg4Csv = await reg4Response.text();
         NOP_DB_REG4 = parseNOPCSVFromSheet(reg4Csv);
         console.log(`✅ NOP REG4 loaded: ${Object.keys(NOP_DB_REG4).length} entries`);
         
-        // Debug: tampilkan sample data
+        // Debug
         console.log('📋 Sample BALNUS:', Object.entries(NOP_DB_BALNUS).slice(0, 3));
         console.log('📋 Sample JATIM:', Object.entries(NOP_DB_JATIM).slice(0, 3));
         console.log('📋 Sample REG4:', Object.entries(NOP_DB_REG4).slice(0, 3));
@@ -1512,14 +1513,14 @@ function parseNOPCSVFromSheet(csvText) {
     const lines = csvText.trim().split('\n');
     const db = {};
     
-    // Skip header row (baris pertama)
+    // Skip header row
     for (let i = 1; i < lines.length; i++) {
         const cols = lines[i].split(',').map(c => c.trim().replace(/"/g, ''));
         
         // Format: DB_CODE (col 0), DB_CITY (col 1), DB_NOP (col 2)
         if (cols.length >= 3) {
             const workzone = cols[0].toUpperCase();  // DB_CODE
-            const nop = cols[2];                      // DB_NOP (kolom ke-3)
+            const nop = cols[2];                      // DB_NOP
             
             if (workzone && nop) {
                 db[workzone] = nop;
@@ -1529,6 +1530,7 @@ function parseNOPCSVFromSheet(csvText) {
     
     return db;
 }
+
 // ================= COPY COLUMN DENGAN NOP UNTUK SEMUA REGION =================
 function copyColumn(type) {
     const box = document.querySelector(`#${type} .content`);
