@@ -1461,16 +1461,13 @@ function loadDistrictMappingFallback() {
     window.DISTRICT_DB = fallbackMapping;
 }
 
-// ================= LOAD NOP DATABASE (SHEET GABUNGAN - METODE LAMA) =================
+// ================= LOAD NOP DATABASE (SHEET GABUNGAN - SINGLE SHEET) =================
 async function loadNOPDatabase() {
-    // Hanya pakai 1 URL (Sheet BALNUS yang sudah digabung)
+    // Hanya pakai 1 URL (Sheet gabungan tanpa parameter gid spesifik)
     const URL_GABUNGAN = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSTBHJ-S5KYC1Z8zSbgbhIkoIefPRDv3aggjxHO09NyF4nrMmIR2MsTr7DZAYJ8-nf46VQCrKm2aIxg/pub?output=csv';
-	
-	
     
     try {
         console.log('🔄 Loading NOP Database (Gabungan)...');
-        
         const response = await fetch(URL_GABUNGAN);
         const csvText = await response.text();
         
