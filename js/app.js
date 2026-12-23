@@ -1461,32 +1461,51 @@ function loadDistrictMappingFallback() {
     window.DISTRICT_DB = fallbackMapping;
 }
 
-// ================= LOAD NOP DATABASE (DARI 3 LINK PUBLISH TERPISAH) =================
+// ================= LOAD NOP DATABASE (SHEET GABUNGAN - METODE LAMA) =================
 async function loadNOPDatabase() {
-    const URL_BALNUS = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSTBHJ-S5KYC1Z8zSbgbhIkoIefPRDv3aggjxHO09NyF4nrMmIR2MsTr7DZAYJ8-nf46VQCrKm2aIxg/pub?gid=0&single=true&output=csv';
-    const URL_JATIM  = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSTBHJ-S5KYC1Z8zSbgbhIkoIefPRDv3aggjxHO09NyF4nrMmIR2MsTr7DZAYJ8-nf46VQCrKm2aIxg/pub?gid=1187679298&single=true&output=csv';
-    const URL_REG4   = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSTBHJ-S5KYC1Z8zSbgbhIkoIefPRDv3aggjxHO09NyF4nrMmIR2MsTr7DZAYJ8-nf46VQCrKm2aIxg/pub?gid=406297488&single=true&output=csv';
+    // Hanya pakai 1 URL (Sheet BALNUS yang sudah digabung)
+    const URL_GABUNGAN = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSTBHJ-S5KYC1Z8zSbgbhIkoIefPRDv3aggjxHO09NyF4nrMmIR2MsTr7DZAYJ8-nf46VQCrKm2aIxg/pub?gid=0&single=true&output=csv';
     
     try {
-        console.log('🔄 Loading NOP Database...');
+        console.log('🔄 Loading NOP Database (Gabungan)...');
         
-        const [balnusRes, jatimRes, reg4Res] = await Promise.all([
-            fetch(URL_BALNUS), fetch(URL_JATIM), fetch(URL_REG4)
-        ]);
+        const response = await fetch(URL_GABUNGAN);
+        const csvText = await response.text();
         
-        const [balnusCsv, jatimCsv, reg4Csv] = await Promise.all([
-            balnusRes.text(), jatimRes.text(), reg4Res.text()
-        ]);
-
-        NOP_DB_BALNUS = parseNOPCSVFromSheet(balnusCsv);
-        NOP_DB_JATIM = parseNOPCSVFromSheet(jatimCsv);
-        NOP_DB_REG4 = parseNOPCSVFromSheet(reg4Csv);
-
+        // Reset database sebelum load ulang
+        NOP_DB_BALNUS = {};
+        NOP_DB_JATIM = {};
+        NOP_DB_REG4 = {};
+        
+        const lines = csvText.trim().split('\n');
+        
+        // Skip header row
+        for (let i = 1; i < lines.length; i++) {
+            const cols = lines[i].split(',').map(c => c.trim().replace(/"/g, ''));
+            
+            // Format Baru: REGION (col 0), DB_CODE (col 1), DB_CITY (col 2), DB_NOP (col 3)
+            if (cols.length >= 4) {
+                const region = cols[0].toUpperCase();
+                const workzone = cols[1].toUpperCase(); 
+                const nop = cols[3]; // Ambil NOP dari kolom ke-4
+                
+                if (workzone && nop) {
+                    if (region === 'BALNUS') {
+                        NOP_DB_BALNUS[workzone] = nop;
+                    } else if (region === 'JATIM') {
+                        NOP_DB_JATIM[workzone] = nop;
+                    } else if (region === 'REG4' || region === 'REG 4') {
+                        NOP_DB_REG4[workzone] = nop;
+                    }
+                }
+            }
+        }
+        
         console.log(`✅ NOP BALNUS loaded: ${Object.keys(NOP_DB_BALNUS).length} entries`);
         console.log(`✅ NOP JATIM loaded: ${Object.keys(NOP_DB_JATIM).length} entries`);
         console.log(`✅ NOP REG4 loaded: ${Object.keys(NOP_DB_REG4).length} entries`);
         
-        // Debug sample
+        // Debug sample untuk memastikan data ter-load benar
         console.log('📋 Sample BALNUS:', Object.entries(NOP_DB_BALNUS).slice(0, 3));
         console.log('📋 Sample JATIM:', Object.entries(NOP_DB_JATIM).slice(0, 3));
         console.log('📋 Sample REG4:', Object.entries(NOP_DB_REG4).slice(0, 3));
@@ -1496,20 +1515,7 @@ async function loadNOPDatabase() {
     }
 }
 
-// parse CSV 
-function parseNOPCSVFromSheet(csvText) {
-    const lines = csvText.trim().split('\n');
-    const db = {};
-    for (let i = 1; i < lines.length; i++) {
-        const cols = lines[i].split(',').map(c => c.trim().replace(/"/g, ''));
-        if (cols.length >= 3) {
-            const workzone = cols[0].toUpperCase();
-            const nop = cols[2];
-            if (workzone && nop) db[workzone] = nop;
-        }
-    }
-    return db;
-}
+// Fungsi parseNOPCSVFromSheet yang lama TIDAK DIPERLUKAN lagi, bisa dihapus
 
 // ================= COPY COLUMN DENGAN NOP UNTUK SEMUA REGION =================
 function copyColumn(type) {
