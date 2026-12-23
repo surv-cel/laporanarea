@@ -45,7 +45,7 @@ let NOP_DB_JATIM = {};   // Database NOP untuk JATIM
 let NOP_DB_REG4 = {};    // Database NOP untuk REG 4
 
 // ================= NOP DATABASE UNTUK BALNUS =================
-let NOP_DB = {};  // Format: { "WORKZONE": "NOP" }
+// let NOP_DB = {};  // Format: { "WORKZONE": "NOP" }
 
 // ================= DATA STATIS UNTUK EXECUTIVE REPORT =================
 const STATIC_REPORT_DATA = {
