@@ -1464,7 +1464,9 @@ function loadDistrictMappingFallback() {
 // ================= LOAD NOP DATABASE (SHEET GABUNGAN - METODE LAMA) =================
 async function loadNOPDatabase() {
     // Hanya pakai 1 URL (Sheet BALNUS yang sudah digabung)
-    const URL_GABUNGAN = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSTBHJ-S5KYC1Z8zSbgbhIkoIefPRDv3aggjxHO09NyF4nrMmIR2MsTr7DZAYJ8-nf46VQCrKm2aIxg/pub?gid=0&single=true&output=csv';
+    const URL_GABUNGAN = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSTBHJ-S5KYC1Z8zSbgbhIkoIefPRDv3aggjxHO09NyF4nrMmIR2MsTr7DZAYJ8-nf46VQCrKm2aIxg/pub?output=csv';
+	
+	
     
     try {
         console.log('🔄 Loading NOP Database (Gabungan)...');
@@ -2286,9 +2288,9 @@ function copyColumn(type) {
 
     // Gunakan format grouping NOP untuk ketiga region jika databasenya terload
     if ((type === 'balnus' || type === 'jatim' || type === 'reg4') && Object.keys(nopDB).length > 0) {
-        text = formatWithNOP(box, nopDB, type.toUpperCase());
+        text = formatWithNOP(box, nopDB);
     } else {
-        // Fallback format biasa jika tidak ada data NOP atau region lain
+        // Fallback format biasa jika tidak ada data NOP
         box.querySelectorAll('.card').forEach(card => {
             text += getCardCopyText(card) + '\n\n';
         });
@@ -2298,13 +2300,11 @@ function copyColumn(type) {
 }
 
 // ================= FORMAT DENGAN NOP (GENERIC FUNCTION - FIXED) =================
-function formatWithNOP(box, nopDB, regionName) {
+function formatWithNOP(box, nopDB) {
     const cards = Array.from(box.querySelectorAll('.card'));
     const grouped = {};
-    const ungrouped = []; // Untuk tiket non-GAMAS/IP/TRA/GPON OLT
+    const ungrouped = []; 
 
-    console.log(`🔍 DEBUG ${regionName}: Total Cards=${cards.length}, DB Size=${Object.keys(nopDB).length}`);
-    
     cards.forEach(card => {
         const workzone = card.dataset.workzone || '';
         let nop = null;
@@ -2325,18 +2325,12 @@ function formatWithNOP(box, nopDB, regionName) {
         }
 
         const cardText = getCardCopyText(card);
-
+        
         if (nop) {
             if (!grouped[nop]) grouped[nop] = [];
             grouped[nop].push(cardText);
         } else {
-            // Simpan tiket non-gamas/non-match di array terpisah
             ungrouped.push(cardText);
-            if (!upperWorkzone) {
-                console.warn(`⚠️ Card tanpa workzone: ${cardText.substring(0, 50)}...`);
-            } else {
-                console.warn(`⚠️ Workzone tidak match: "${upperWorkzone}"`);
-            }
         }
     });
 
@@ -2365,6 +2359,7 @@ function formatWithNOP(box, nopDB, regionName) {
 
     return result;
 }
+
 // ================= 🆕 WL: FUNGSI BARU LAST UPDATE WORKLOG =================
 
 // "2026-08-07 12:06:34.181" → "2026-08-07 12:06:34" (milidetik dibuang)
