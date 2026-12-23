@@ -2291,21 +2291,25 @@ function copyColumn(type) {
     navigator.clipboard.writeText(text.trim()).then(() => alert(`Data ${type.toUpperCase()} berhasil di-copy`));
 }
 
-// ================= FORMAT DENGAN NOP (GENERIC FUNCTION) =================
+// ================= FORMAT DENGAN NOP (GENERIC FUNCTION - FIXED) =================
 function formatWithNOP(box, nopDB, regionName) {
     const cards = Array.from(box.querySelectorAll('.card'));
     const grouped = {};
+    const ungrouped = []; // Untuk tiket non-GAMAS/IP/TRA/GPON OLT
 
+    console.log(`🔍 DEBUG ${regionName}: Total Cards=${cards.length}, DB Size=${Object.keys(nopDB).length}`);
+    
     cards.forEach(card => {
         const workzone = card.dataset.workzone || '';
-        // Cari NOP berdasarkan workzone
-        let nop = 'LAINNYA';
-        const upperWorkzone = workzone.toUpperCase();
+        let nop = null;
+        const upperWorkzone = workzone.toUpperCase().trim();
 
-        if (nopDB[upperWorkzone]) {
+        // 1. Exact Match
+        if (upperWorkzone && nopDB[upperWorkzone]) {
             nop = nopDB[upperWorkzone];
-        } else {
-            // Coba cari dengan partial match
+        } 
+        // 2. Partial Match (Hanya jika workzone tidak kosong)
+        else if (upperWorkzone) {
             for (const [key, value] of Object.entries(nopDB)) {
                 if (upperWorkzone.includes(key) || key.includes(upperWorkzone)) {
                     nop = value;
@@ -2314,27 +2318,47 @@ function formatWithNOP(box, nopDB, regionName) {
             }
         }
 
-        if (!grouped[nop]) grouped[nop] = [];
-        grouped[nop].push(getCardCopyText(card));
+        const cardText = getCardCopyText(card);
+
+        if (nop) {
+            if (!grouped[nop]) grouped[nop] = [];
+            grouped[nop].push(cardText);
+        } else {
+            // Simpan tiket non-gamas/non-match di array terpisah
+            ungrouped.push(cardText);
+            if (!upperWorkzone) {
+                console.warn(`⚠️ Card tanpa workzone: ${cardText.substring(0, 50)}...`);
+            } else {
+                console.warn(`⚠️ Workzone tidak match: "${upperWorkzone}"`);
+            }
+        }
     });
 
     // Urutkan NOP secara alfabetis
     const sortedNops = Object.keys(grouped).sort();
-
     let result = '';
+    
+    // Render grup NOP terlebih dahulu
     for (const nop of sortedNops) {
         result += `#NOP ${nop} :\n`;
         grouped[nop].forEach((item, idx) => {
-            // Hapus nomor urut awal dari item (karena akan diganti)
             let cleanItem = item.replace(/^\d+\.\s*/, '');
             result += `${idx + 1}. ${cleanItem}\n\n`;
         });
         result += '\n';
     }
 
+    // Render tiket yang tidak masuk group NOP di bagian bawah (jika ada)
+    if (ungrouped.length > 0) {
+        result += `#LAINNYA / NON-GAMAS :\n`;
+        ungrouped.forEach((item, idx) => {
+            let cleanItem = item.replace(/^\d+\.\s*/, '');
+            result += `${idx + 1}. ${cleanItem}\n\n`;
+        });
+    }
+
     return result;
 }
-
 // ================= 🆕 WL: FUNGSI BARU LAST UPDATE WORKLOG =================
 
 // "2026-08-07 12:06:34.181" → "2026-08-07 12:06:34" (milidetik dibuang)
