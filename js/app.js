@@ -22,8 +22,8 @@ let DB_REG4 = new Set();
 // SIMPAN DATA CSV ASLI
 let ALL_DATA = [];
 let CRA_RESULT = [];
-let ORIGINAL_CRA_DATA = [];  // 🆕 SIMPAN DATA CRA ASLI UNTUK FILTER
-let CURRENT_CRA_DATA = [];   // 🆕 DATA YANG SEDANG DITAMPILKAN
+let ORIGINAL_CRA_DATA = [];
+let CURRENT_CRA_DATA = [];
 
 // FILTER STATUS AKTIF
 let ACTIVE_STATUSES = [];
@@ -31,13 +31,18 @@ let ACTIVE_STATUSES = [];
 // ambil dari data google sheet
 let PIC_DB = {};
 
-// ambil untuk resume cra DM 
+// ambil untuk resume cra DM
 let DISTRICT_DB = {};
 
 window.DISTRICT_DB = {};
 window.CRA_RESULT = [];
 
 let currentData = [];
+
+// ================= NOP DATABASE UNTUK SEMUA REGION =================
+let NOP_DB_BALNUS = {};  // Database NOP untuk BALNUS
+let NOP_DB_JATIM = {};   // Database NOP untuk JATIM  
+let NOP_DB_REG4 = {};    // Database NOP untuk REG 4
 
 // ================= NOP DATABASE UNTUK BALNUS =================
 let NOP_DB = {};  // Format: { "WORKZONE": "NOP" }
@@ -1462,36 +1467,165 @@ function loadDistrictMappingFallback() {
     
     window.DISTRICT_DB = fallbackMapping;
 }
-
-// ================= LOAD NOP DATABASE (khusus BALNUS) FILENYA DI SHEET INI DATABASENOPTSEL =================
+// ================= LOAD NOP DATABASE (DARI 3 SHEET) =================
 async function loadNOPDatabase() {
-    const url = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSTBHJ-S5KYC1Z8zSbgbhIkoIefPRDv3aggjxHO09NyF4nrMmIR2MsTr7DZAYJ8-nf46VQCrKm2aIxg/pub?output=csv";
+    const SHEET_ID = '1g9A_a0ysXmVOnm9aioI5zZcNLMmIB-jHD3Rvq8nBX3A';
     
     try {
-        const res = await fetch(url);
-        const text = await res.text();
-        const lines = text.split(/\r?\n/).filter(l => l.trim());
+        console.log('🔄 Loading NOP Database...');
         
-        NOP_DB = {};
+        // Load BALNUS dari Sheet 1 (gid=0)
+        const balnusUrl = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=0`;
+        const balnusResponse = await fetch(balnusUrl);
+        const balnusCsv = await balnusResponse.text();
+        NOP_DB_BALNUS = parseNOPCSV(balnusCsv);
+        console.log(`✅ NOP BALNUS loaded: ${Object.keys(NOP_DB_BALNUS).length} entries`);
         
-        lines.forEach((line, idx) => {
-            if (idx === 0) return; // skip header
-            const cols = line.split(',').map(s => s.trim().toUpperCase());
-            const dbCode = cols[0];
-            const dbCity = cols[1];
-            const dbNop = cols[2];
-            
-            if (dbCode && dbNop) {
-                NOP_DB[dbCode] = dbNop;
-                if (dbCity) NOP_DB[dbCity] = dbNop;
-            }
-        });
+        // Load JATIM dari Sheet 2 (gid=1187679298)
+        const jatimUrl = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=1187679298`;
+        const jatimResponse = await fetch(jatimUrl);
+        const jatimCsv = await jatimResponse.text();
+        NOP_DB_JATIM = parseNOPCSV(jatimCsv);
+        console.log(`✅ NOP JATIM loaded: ${Object.keys(NOP_DB_JATIM).length} entries`);
         
-        console.log("✅ NOP Database loaded:", Object.keys(NOP_DB).length, "entries");
-    } catch (err) {
-        console.error("❌ Gagal load NOP database:", err);
+        // Load REG4 dari Sheet 3 (gid=406297488)
+        const reg4Url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=406297488`;
+        const reg4Response = await fetch(reg4Url);
+        const reg4Csv = await reg4Response.text();
+        NOP_DB_REG4 = parseNOPCSV(reg4Csv);
+        console.log(`✅ NOP REG4 loaded: ${Object.keys(NOP_DB_REG4).length} entries`);
+        
+    } catch (error) {
+        console.error('❌ Error loading NOP database:', error);
     }
 }
+
+// ================= PARSE CSV NOP =================
+function parseNOPCSV(csvText) {
+    const lines = csvText.trim().split('\n');
+    const db = {};
+    
+    // Skip header row
+    for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(',').map(c => c.trim().replace(/"/g, ''));
+        if (cols.length >= 2) {
+            const workzone = cols[0].toUpperCase();
+            const nop = cols[1];
+            if (workzone && nop) {
+                db[workzone] = nop;
+            }
+        }
+    }
+    
+    return db;
+}
+
+// ================= COPY COLUMN DENGAN NOP UNTUK SEMUA REGION =================
+function copyColumn(type) {
+    const box = document.querySelector(`#${type} .content`);
+    if (!box || !box.children.length) {
+        alert('Tidak ada data untuk di-copy');
+        return;
+    }
+
+    let text = '';
+    let nopDB = {};
+
+    // Pilih database NOP berdasarkan type
+    if (type === 'balnus') {
+        nopDB = NOP_DB_BALNUS;
+    } else if (type === 'jatim') {
+        nopDB = NOP_DB_JATIM;
+    } else if (type === 'reg4') {
+        nopDB = NOP_DB_REG4;
+    }
+
+    if (type === 'balnus' || type === 'jatim' || type === 'reg4') {
+        // Format dengan pengelompokan NOP untuk ketiga region
+        text = formatWithNOP(box, nopDB, type.toUpperCase());
+    } else {
+        // Format biasa untuk region lain (jika ada)
+        box.querySelectorAll('.card').forEach(card => {
+            text += getCardCopyText(card) + '\n\n';
+        });
+    }
+
+    navigator.clipboard.writeText(text.trim()).then(() => alert(`Data ${type.toUpperCase()} berhasil di-copy`));
+}
+
+// ================= FORMAT DENGAN NOP (GENERIC FUNCTION) =================
+function formatWithNOP(box, nopDB, regionName) {
+    const cards = Array.from(box.querySelectorAll('.card'));
+    const grouped = {};
+
+    cards.forEach(card => {
+        const workzone = card.dataset.workzone || '';
+        // Cari NOP berdasarkan workzone
+        let nop = 'LAINNYA';
+        const upperWorkzone = workzone.toUpperCase();
+
+        if (nopDB[upperWorkzone]) {
+            nop = nopDB[upperWorkzone];
+        } else {
+            // Coba cari dengan partial match
+            for (const [key, value] of Object.entries(nopDB)) {
+                if (upperWorkzone.includes(key) || key.includes(upperWorkzone)) {
+                    nop = value;
+                    break;
+                }
+            }
+        }
+
+        if (!grouped[nop]) grouped[nop] = [];
+        grouped[nop].push(getCardCopyText(card));
+    });
+
+    // Urutkan NOP secara alfabetis
+    const sortedNops = Object.keys(grouped).sort();
+
+    let result = '';
+    for (const nop of sortedNops) {
+        result += `#NOP ${nop} :\n`;
+        grouped[nop].forEach((item, idx) => {
+            // Hapus nomor urut awal dari item (karena akan diganti)
+            let cleanItem = item.replace(/^\d+\.\s*/, '');
+            result += `${idx + 1}. ${cleanItem}\n\n`;
+        });
+        result += '\n';
+    }
+
+    return result;
+}
+
+// ================= LOAD NOP DATABASE (khusus BALNUS) FILENYA DI SHEET INI DATABASENOPTSEL =================
+// async function loadNOPDatabase() {
+//     const url = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSTBHJ-S5KYC1Z8zSbgbhIkoIefPRDv3aggjxHO09NyF4nrMmIR2MsTr7DZAYJ8-nf46VQCrKm2aIxg/pub?output=csv";
+//     
+//     try {
+//         const res = await fetch(url);
+//         const text = await res.text();
+//         const lines = text.split(/\r?\n/).filter(l => l.trim());
+//         
+//         NOP_DB = {};
+//         
+//         lines.forEach((line, idx) => {
+//             if (idx === 0) return; // skip header
+//             const cols = line.split(',').map(s => s.trim().toUpperCase());
+//             const dbCode = cols[0];
+//             const dbCity = cols[1];
+//             const dbNop = cols[2];
+//             
+//             if (dbCode && dbNop) {
+//                 NOP_DB[dbCode] = dbNop;
+//                 if (dbCity) NOP_DB[dbCity] = dbNop;
+//             }
+//         });
+//         
+//         console.log("✅ NOP Database loaded:", Object.keys(NOP_DB).length, "entries");
+//     } catch (err) {
+//         console.error("❌ Gagal load NOP database:", err);
+//     }
+// }
 
 // ================= FILE CSV =================
 document.getElementById("fileInput")?.addEventListener("change", e => {
