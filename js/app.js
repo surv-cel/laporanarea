@@ -1463,7 +1463,7 @@ function loadDistrictMappingFallback() {
     window.DISTRICT_DB = fallbackMapping;
 }
 
-// ================= LOAD NOP DATABASE (khusus BALNUS) =================
+// ================= LOAD NOP DATABASE (khusus BALNUS) FILENYA DI SHEET INI DATABASENOPTSEL =================
 async function loadNOPDatabase() {
     const url = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSTBHJ-S5KYC1Z8zSbgbhIkoIefPRDv3aggjxHO09NyF4nrMmIR2MsTr7DZAYJ8-nf46VQCrKm2aIxg/pub?output=csv";
     
