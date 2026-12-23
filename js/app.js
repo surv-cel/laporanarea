@@ -7,7 +7,7 @@
                           last update di header section
    - copyColumn()      : pakai getCardCopyText() → baris Update WL
                           TIDAK ikut ke-copy
-   - formatBalnusWithNOP() : sama, pakai getCardCopyText()
+   - formatWithNOP() : sama, pakai getCardCopyText()
    - Fungsi baru       : formatWLTime, addWLLine, setHeaderWLTime,
                           getCardCopyText
    Semua fungsi lain (executive, eskalasi, converter, tera, CRA,
@@ -1468,10 +1468,9 @@ function loadDistrictMappingFallback() {
     window.DISTRICT_DB = fallbackMapping;
 }
 
-// ================= LOAD NOP DATABASE (DARI 3 SHEET TERPISAH) =================
 // ================= LOAD NOP DATABASE (DARI 3 LINK PUBLISH TERPISAH) =================
 async function loadNOPDatabase() {
-    // GANTI DENGAN URL PUBLISH TO WEB YANG BENAR DARI MASING-MASING SHEET
+    // URL Publish to Web dengan parameter gid spesifik per sheet
     const URL_BALNUS = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSTBHJ-S5KYC1Z8zSbgbhIkoIefPRDv3aggjxHO09NyF4nrMmIR2MsTr7DZAYJ8-nf46VQCrKm2aIxg/pub?gid=0&single=true&output=csv';
     const URL_JATIM  = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSTBHJ-S5KYC1Z8zSbgbhIkoIefPRDv3aggjxHO09NyF4nrMmIR2MsTr7DZAYJ8-nf46VQCrKm2aIxg/pub?gid=1187679298&single=true&output=csv';
     const URL_REG4   = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSTBHJ-S5KYC1Z8zSbgbhIkoIefPRDv3aggjxHO09NyF4nrMmIR2MsTr7DZAYJ8-nf46VQCrKm2aIxg/pub?gid=406297488&single=true&output=csv';
@@ -1497,7 +1496,7 @@ async function loadNOPDatabase() {
         NOP_DB_REG4 = parseNOPCSVFromSheet(reg4Csv);
         console.log(`✅ NOP REG4 loaded: ${Object.keys(NOP_DB_REG4).length} entries`);
         
-        // Debug
+        // Debug sample data
         console.log('📋 Sample BALNUS:', Object.entries(NOP_DB_BALNUS).slice(0, 3));
         console.log('📋 Sample JATIM:', Object.entries(NOP_DB_JATIM).slice(0, 3));
         console.log('📋 Sample REG4:', Object.entries(NOP_DB_REG4).slice(0, 3));
@@ -1506,7 +1505,6 @@ async function loadNOPDatabase() {
         console.error('❌ Error loading NOP database:', error);
     }
 }
-
 
 // ================= PARSE CSV DARI SHEET (Format: DB_CODE, DB_CITY, DB_NOP) =================
 function parseNOPCSVFromSheet(csvText) {
@@ -1551,11 +1549,11 @@ function copyColumn(type) {
         nopDB = NOP_DB_REG4;
     }
 
-    if (type === 'balnus' || type === 'jatim' || type === 'reg4') {
-        // Format dengan pengelompokan NOP untuk ketiga region
+    // Gunakan formatWithNOP untuk ketiga region jika databasenya ada
+    if ((type === 'balnus' || type === 'jatim' || type === 'reg4') && Object.keys(nopDB).length > 0) {
         text = formatWithNOP(box, nopDB, type.toUpperCase());
     } else {
-        // Format biasa untuk region lain (jika ada)
+        // Fallback format biasa jika tidak ada data NOP atau region lain
         box.querySelectorAll('.card').forEach(card => {
             text += getCardCopyText(card) + '\n\n';
         });
@@ -2276,60 +2274,69 @@ function showResumeModal(text) {
     overlay.addEventListener("click", closeModal);
 }
 
-// ================= COPY COLUMN DENGAN NOP UNTUK BALNUS =================
-// 🆕 WL: copy sekarang memakai getCardCopyText() → baris "Update WL"
-// (class no-copy) TIDAK ikut ter-copy, sisanya sama persis seperti dulu
+// ================= COPY COLUMN DENGAN NOP UNTUK SEMUA REGION =================
 function copyColumn(type) {
     const box = document.querySelector(`#${type} .content`);
     if (!box || !box.children.length) {
         alert('Tidak ada data untuk di-copy');
         return;
     }
-    
+
     let text = '';
-    
+    let nopDB = {};
+
+    // Pilih database NOP berdasarkan type region
     if (type === 'balnus') {
-        // Format khusus BALNUS dengan pengelompokan NOP
-        text = formatBalnusWithNOP(box);
+        nopDB = NOP_DB_BALNUS;
+    } else if (type === 'jatim') {
+        nopDB = NOP_DB_JATIM;
+    } else if (type === 'reg4') {
+        nopDB = NOP_DB_REG4;
+    }
+
+    // Gunakan format grouping NOP untuk ketiga region jika databasenya terload
+    if ((type === 'balnus' || type === 'jatim' || type === 'reg4') && Object.keys(nopDB).length > 0) {
+        text = formatWithNOP(box, nopDB, type.toUpperCase());
     } else {
-        // Format biasa untuk JATIM dan REG4
+        // Fallback format biasa jika tidak ada data NOP atau region lain
         box.querySelectorAll('.card').forEach(card => {
             text += getCardCopyText(card) + '\n\n';
         });
     }
-    
+
     navigator.clipboard.writeText(text.trim()).then(() => alert(`Data ${type.toUpperCase()} berhasil di-copy`));
 }
 
-function formatBalnusWithNOP(box) {
+// ================= FORMAT DENGAN NOP (GENERIC FUNCTION) =================
+function formatWithNOP(box, nopDB, regionName) {
     const cards = Array.from(box.querySelectorAll('.card'));
     const grouped = {};
-    
+
     cards.forEach(card => {
         const workzone = card.dataset.workzone || '';
         // Cari NOP berdasarkan workzone
         let nop = 'LAINNYA';
         const upperWorkzone = workzone.toUpperCase();
-        
-        if (NOP_DB[upperWorkzone]) {
-            nop = NOP_DB[upperWorkzone];
+
+        if (nopDB[upperWorkzone]) {
+            nop = nopDB[upperWorkzone];
         } else {
             // Coba cari dengan partial match
-            for (const [key, value] of Object.entries(NOP_DB)) {
+            for (const [key, value] of Object.entries(nopDB)) {
                 if (upperWorkzone.includes(key) || key.includes(upperWorkzone)) {
                     nop = value;
                     break;
                 }
             }
         }
-        
+
         if (!grouped[nop]) grouped[nop] = [];
-        grouped[nop].push(getCardCopyText(card)); // 🆕 WL: tanpa baris Update WL
+        grouped[nop].push(getCardCopyText(card));
     });
-    
+
     // Urutkan NOP secara alfabetis
     const sortedNops = Object.keys(grouped).sort();
-    
+
     let result = '';
     for (const nop of sortedNops) {
         result += `#NOP ${nop} :\n`;
@@ -2340,7 +2347,7 @@ function formatBalnusWithNOP(box) {
         });
         result += '\n';
     }
-    
+
     return result;
 }
 
