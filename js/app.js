@@ -40,7 +40,9 @@ window.CRA_RESULT = [];
 let currentData = [];
 
 // ================= NOP DATABASE UNTUK BALNUS =================
-let NOP_DB = {};  // Format: { "WORKZONE": "NOP" }
+let NOP_DB_BALNUS = {};
+let NOP_DB_JATIM = {};
+let NOP_DB_REG4 = {};  // Format: { "WORKZONE": "NOP" }
 
 // ================= DATA STATIS UNTUK EXECUTIVE REPORT =================
 const STATIC_REPORT_DATA = {
@@ -1463,31 +1465,47 @@ function loadDistrictMappingFallback() {
     window.DISTRICT_DB = fallbackMapping;
 }
 
-// ================= LOAD NOP DATABASE (khusus BALNUS) FILENYA DI SHEET INI DATABASENOPTSEL =================
+// ================= LOAD NOP DATABASE (SHEET GABUNGAN DENGAN KOLOM REGION) =================
 async function loadNOPDatabase() {
     const url = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSTBHJ-S5KYC1Z8zSbgbhIkoIefPRDv3aggjxHO09NyF4nrMmIR2MsTr7DZAYJ8-nf46VQCrKm2aIxg/pub?output=csv";
-    
     try {
         const res = await fetch(url);
         const text = await res.text();
         const lines = text.split(/\r?\n/).filter(l => l.trim());
         
-        NOP_DB = {};
+        // Reset semua database region
+        NOP_DB_BALNUS = {};
+        NOP_DB_JATIM = {};
+        NOP_DB_REG4 = {};
         
         lines.forEach((line, idx) => {
             if (idx === 0) return; // skip header
-            const cols = line.split(',').map(s => s.trim().toUpperCase());
-            const dbCode = cols[0];
-            const dbCity = cols[1];
-            const dbNop = cols[2];
+            const cols = line.split(',').map(s => s.trim().replace(/"/g, ''));
+            
+            // Format Baru: REGION(col 0), DB_CODE(col 1), DB_CITY(col 2), DB_NOP(col 3)
+            const region = cols[0]?.toUpperCase();
+            const dbCode = cols[1]?.toUpperCase();
+            const dbCity = cols[2];
+            const dbNop = cols[3];
             
             if (dbCode && dbNop) {
-                NOP_DB[dbCode] = dbNop;
-                if (dbCity) NOP_DB[dbCity] = dbNop;
+                let targetDB = null;
+                if (region === 'BALNUS') targetDB = NOP_DB_BALNUS;
+                else if (region === 'JATIM') targetDB = NOP_DB_JATIM;
+                else if (region === 'REG4' || region === 'REG 4') targetDB = NOP_DB_REG4;
+                
+                if (targetDB) {
+                    targetDB[dbCode] = dbNop;
+                    // Opsional: mapping juga berdasarkan nama kota jika diperlukan
+                    if (dbCity) targetDB[dbCity.toUpperCase()] = dbNop;
+                }
             }
         });
         
-        console.log("✅ NOP Database loaded:", Object.keys(NOP_DB).length, "entries");
+        console.log(`✅ NOP BALNUS loaded: ${Object.keys(NOP_DB_BALNUS).length} entries`);
+        console.log(`✅ NOP JATIM loaded: ${Object.keys(NOP_DB_JATIM).length} entries`);
+        console.log(`✅ NOP REG4 loaded: ${Object.keys(NOP_DB_REG4).length} entries`);
+        
     } catch (err) {
         console.error("❌ Gagal load NOP database:", err);
     }
@@ -2131,9 +2149,7 @@ function showResumeModal(text) {
     overlay.addEventListener("click", closeModal);
 }
 
-// ================= COPY COLUMN DENGAN NOP UNTUK BALNUS =================
-// 🆕 WL: copy sekarang memakai getCardCopyText() → baris "Update WL"
-// (class no-copy) TIDAK ikut ter-copy, sisanya sama persis seperti dulu
+// ================= COPY COLUMN DENGAN NOP UNTUK SEMUA REGION =================
 function copyColumn(type) {
     const box = document.querySelector(`#${type} .content`);
     if (!box || !box.children.length) {
@@ -2142,12 +2158,18 @@ function copyColumn(type) {
     }
     
     let text = '';
+    let nopDB = {};
     
-    if (type === 'balnus') {
-        // Format khusus BALNUS dengan pengelompokan NOP
-        text = formatBalnusWithNOP(box);
+    // Pilih database NOP berdasarkan region
+    if (type === 'balnus') nopDB = NOP_DB_BALNUS;
+    else if (type === 'jatim') nopDB = NOP_DB_JATIM;
+    else if (type === 'reg4') nopDB = NOP_DB_REG4;
+    
+    // Gunakan grouping NOP jika databasenya tersedia
+    if (Object.keys(nopDB).length > 0) {
+        text = formatWithNOP(box, nopDB);
     } else {
-        // Format biasa untuk JATIM dan REG4
+        // Fallback format biasa
         box.querySelectorAll('.card').forEach(card => {
             text += getCardCopyText(card) + '\n\n';
         });
@@ -2156,21 +2178,19 @@ function copyColumn(type) {
     navigator.clipboard.writeText(text.trim()).then(() => alert(`Data ${type.toUpperCase()} berhasil di-copy`));
 }
 
-function formatBalnusWithNOP(box) {
+function formatWithNOP(box, nopDB) {
     const cards = Array.from(box.querySelectorAll('.card'));
     const grouped = {};
     
     cards.forEach(card => {
         const workzone = card.dataset.workzone || '';
-        // Cari NOP berdasarkan workzone
         let nop = 'LAINNYA';
         const upperWorkzone = workzone.toUpperCase();
         
-        if (NOP_DB[upperWorkzone]) {
-            nop = NOP_DB[upperWorkzone];
+        if (nopDB[upperWorkzone]) {
+            nop = nopDB[upperWorkzone];
         } else {
-            // Coba cari dengan partial match
-            for (const [key, value] of Object.entries(NOP_DB)) {
+            for (const [key, value] of Object.entries(nopDB)) {
                 if (upperWorkzone.includes(key) || key.includes(upperWorkzone)) {
                     nop = value;
                     break;
@@ -2179,23 +2199,19 @@ function formatBalnusWithNOP(box) {
         }
         
         if (!grouped[nop]) grouped[nop] = [];
-        grouped[nop].push(getCardCopyText(card)); // 🆕 WL: tanpa baris Update WL
+        grouped[nop].push(getCardCopyText(card));
     });
     
-    // Urutkan NOP secara alfabetis
     const sortedNops = Object.keys(grouped).sort();
-    
     let result = '';
     for (const nop of sortedNops) {
         result += `#NOP ${nop} :\n`;
         grouped[nop].forEach((item, idx) => {
-            // Hapus nomor urut awal dari item (karena akan diganti)
             let cleanItem = item.replace(/^\d+\.\s*/, '');
             result += `${idx + 1}. ${cleanItem}\n\n`;
         });
         result += '\n';
     }
-    
     return result;
 }
 
