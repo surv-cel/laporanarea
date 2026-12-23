@@ -1239,9 +1239,9 @@ function renderData(data) {
         });
     };
 
-    renderSection(jatimBox, sortedJatim, true, wlJatimUsed, false);
+    renderSection(jatimBox, sortedJatim, true, wlJatimUsed, true);
     renderSection(balnusBox, sortedBalnus, true, wlBalnusUsed, true);
-    renderSection(reg4Box, sortedReg4, false, null, false);
+    renderSection(reg4Box, sortedReg4, false, null, true);
 
     // chip last update di header JATIM & BALNUS (fitur lama, tetap jalan)
     setHeaderWLTime("wlHeaderJatim", wlJatimUsed);
@@ -2143,11 +2143,10 @@ function copyColumn(type) {
     
     let text = '';
     
-    if (type === 'balnus') {
-        // Format khusus BALNUS dengan pengelompokan NOP
+    if (type === 'balnus' || type === 'jatim' || type === 'reg4') {
+        // Format dengan pengelompokan NOP untuk BALNUS, JATIM, dan REG4
         text = formatBalnusWithNOP(box);
     } else {
-        // Format biasa untuk JATIM dan REG4
         box.querySelectorAll('.card').forEach(card => {
             text += getCardCopyText(card) + '\n\n';
         });
